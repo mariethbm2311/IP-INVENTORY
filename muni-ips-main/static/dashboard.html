@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Muni Inventario</title>
+    <link rel="icon" type="image/x-icon" href="/static/favicon.ico">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Poppins', 'sans-serif'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#1e293b', // Custom dark shade
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Poppins -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        html {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        .modal-enter {
+            opacity: 0;
+            transform: scale(0.95);
+        }
+
+        .modal-enter-active {
+            opacity: 1;
+            transform: scale(1);
+            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .modal-exit {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .modal-exit-active {
+            opacity: 0;
+            transform: scale(0.95);
+            transition: all 0.2s ease-in;
+        }
+
+        .nav-pill {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .nav-pill.active {
+            background-color: white;
+            color: #0f172a;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+        }
+
+        .dark .nav-pill.active {
+            background-color: #334155;
+            color: #f8fafc;
+            box-shadow: none;
+        }
+    </style>
+</head>
+
+<body class="text-slate-600 dark:text-slate-400 bg-[#F3F4F6] dark:bg-[#0f172a] transition-colors duration-300">
+
+    <div class="max-w-md mx-auto min-h-screen px-4 py-8 md:max-w-4xl lg:max-w-6xl transition-colors duration-300">
+
+        <!-- HEADER -->
+        <header class="flex justify-between items-center mb-8">
+            <div class="flex items-center gap-4">
+                <div
+                    class="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center text-white text-xl font-bold shadow-lg shadow-blue-500/20">
+                    <i class="fas fa-building"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Muni Inventario</h1>
+                    <p class="text-xs text-slate-400 font-medium mt-0.5">Control & Gestión de Activos</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="hidden md:flex flex-col text-right mr-2">
+                    <span class="text-xs font-bold text-slate-800 dark:text-white" id="user-display-name">Usuario</span>
+                    <span class="text-[10px] text-slate-400">Conectado</span>
+                </div>
+
+                <!-- Admin Action Button -->
+                <button id="btn-admin-users" onclick="switchTab('users')"
+                    class="hidden w-10 h-10 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-blue-600 transition-colors"
+                    title="Gestión Usuarios">
+                    <i class="fas fa-users-cog"></i>
+                </button>
+
+                <!-- Admin Settings Button -->
+                <button id="btn-admin-settings" onclick="openSettingsModal()"
+                    class="hidden w-10 h-10 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-blue-600 transition-colors"
+                    title="Configuraciones">
+                    <i class="fas fa-cogs"></i>
+                </button>
+
+                <button onclick="toggleDarkMode()"
+                    class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white transition-colors">
+                    <i class="fas fa-moon dark:hidden"></i>
+                    <i class="fas fa-sun hidden dark:block text-yellow-400"></i>
+                </button>
+
+                <button onclick="logout()"
+                    class="w-10 h-10 rounded-full bg-white dark:bg-slate-800 shadow-sm flex items-center justify-center text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                    title="Cerrar Sesión">
+                    <i class="fas fa-sign-out-alt"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- STATS CARDS -->
+        <div class="grid grid-cols-2 gap-4 mb-8">
+            <!-- Dispositivos Card -->
+            <div
+                class="bg-white dark:bg-slate-800 p-5 rounded-[2rem] shadow-sm relative overflow-hidden group transition-colors">
+                <div
+                    class="absolute top-0 right-0 w-16 h-16 bg-blue-50 dark:bg-blue-900/20 rounded-bl-[2rem] -mr-4 -mt-4 transition-transform group-hover:scale-110">
+                </div>
+                <div class="relative z-10 flex flex-col h-full justify-between">
+                    <div class="mb-2">
+                        <i class="fas fa-desktop text-blue-500 text-lg"></i>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Dispositivos</span>
+                        <h2 class="text-4xl font-bold text-slate-800 dark:text-white mt-1" id="total-devices">0</h2>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Personal Card -->
+            <div
+                class="bg-white dark:bg-slate-800 p-5 rounded-[2rem] shadow-sm relative overflow-hidden group transition-colors">
+                <div
+                    class="absolute top-0 right-0 w-16 h-16 bg-purple-50 dark:bg-purple-900/20 rounded-bl-[2rem] -mr-4 -mt-4 transition-transform group-hover:scale-110">
+                </div>
+                <div class="relative z-10 flex flex-col h-full justify-between">
+                    <div class="mb-2">
+                        <i class="fas fa-users text-purple-500 text-lg"></i>
+                    </div>
+                    <div>
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Personal</span>
+                        <h2 class="text-4xl font-bold text-slate-800 dark:text-white mt-1" id="total-personnel">0</h2>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- FILTERS & SEARCH ROW -->
+        <div class="flex flex-col md:flex-row gap-4 mb-6">
+            <!-- Search -->
+            <div class="relative flex-1">
+                <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <i class="fas fa-search text-slate-300 dark:text-slate-500"></i>
+                </div>
+                <input type="text" id="search" onkeyup="filterDevices()"
+                    placeholder="Buscar por nombre, IP, hardware..."
+                    class="w-full bg-white dark:bg-slate-800 border border-transparent dark:border-slate-700/50 rounded-2xl py-3.5 pl-11 pr-4 text-sm font-medium text-slate-700 dark:text-slate-200 placeholder-slate-400 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-50/50 dark:focus:ring-blue-900/30 transition-all">
+            </div>
+
+            <!-- Bulk Delete Button (Hidden by default) -->
+            <button id="btn-bulk-delete" onclick="deleteSelectedDevices()"
+                class="hidden px-4 py-2 bg-red-100 hover:bg-red-200 text-red-700 rounded-xl font-bold text-xs transition-colors shadow-sm flex items-center gap-2 animate-pulse whitespace-nowrap">
+                <i class="fas fa-trash-alt"></i>
+                <span>Eliminar (0)</span>
+            </button>
+
+            <!-- Area Filter -->
+            <div class="relative md:w-64">
+                <select id="filter-area" onchange="filterDevices()"
+                    class="w-full bg-white dark:bg-slate-800 border border-transparent dark:border-slate-700/50 rounded-2xl py-3.5 pl-4 pr-10 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-sm focus:outline-none focus:ring-4 focus:ring-blue-50/50 dark:focus:ring-blue-900/30 transition-all appearance-none cursor-pointer">
+                    <option value="all">Todas las Áreas</option>
+                    <!-- Populated by JS -->
+                </select>
+                <div class="absolute inset-y-0 right-0 flex items-center px-4 pointer-events-none">
+                    <i class="fas fa-chevron-down text-xs text-slate-400"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- TABS -->
+        <div class="bg-slate-200/50 dark:bg-slate-800/50 p-1.5 rounded-2xl flex mb-8">
+            <button onclick="switchTab('devices')" id="tab-devices"
+                class="nav-pill active flex-1 py-2 rounded-xl text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                Inventario de Equipos
+            </button>
+            <button onclick="switchTab('personnel')" id="tab-personnel"
+                class="nav-pill flex-1 py-2 rounded-xl text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                Directorio de Personal
+            </button>
+            <button onclick="switchTab('users')" id="tab-users"
+                class="nav-pill flex-1 py-2 rounded-xl text-center text-xs font-medium text-slate-500 dark:text-slate-400 hidden">
+                Usuarios Sistema
+            </button>
+            <button onclick="switchTab('history')" id="tab-history"
+                class="nav-pill flex-1 py-2 rounded-xl text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                Historial
+            </button>
+        </div>
+
+        <!-- CONTENT: DEVICES (DATATABLE VIEW) -->
+        <div id="section-devices" class="space-y-4 pb-12">
+            <!-- (Existing content) -->
+            <div
+                class="bg-white dark:bg-slate-800 rounded-[1.5rem] shadow-sm overflow-hidden border border-slate-100 dark:border-slate-700/50">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr
+                                class="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800">
+                                <th class="px-6 py-4 font-bold w-10">
+                                    <input type="checkbox" onclick="toggleAll(this, 'row-checkbox')"
+                                        class="form-checkbox h-4 w-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 transition duration-150 ease-in-out cursor-pointer">
+                                </th>
+                                <th class="px-6 py-4 font-bold">Dispositivo</th>
+                                <th class="px-6 py-4 font-bold">Área / Ubicación</th>
+                                <th class="px-6 py-4 font-bold">Asignado A</th>
+                                <th class="px-6 py-4 font-bold">Hardware</th>
+                                <th class="px-6 py-4 font-bold text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="device-list-body" class="divide-y divide-slate-100 dark:divide-slate-700/50">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <div id="device-pagination"
+                    class="flex items-center justify-between px-6 py-4 border-t border-slate-100 dark:border-slate-700/50">
+                    <span class="text-xs text-slate-400 dark:text-slate-500">
+                        Mostrando <span id="d-start-index">0</span> - <span id="d-end-index">0</span> de <span
+                            id="d-total-count">0</span>
+                    </span>
+                    <div class="flex gap-2">
+                        <button onclick="changeDevicePage(-1)" id="btn-prev-d" disabled
+                            class="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                            <i class="fas fa-chevron-left text-xs"></i>
+                        </button>
+                        <button onclick="changeDevicePage(1)" id="btn-next-d" disabled
+                            class="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                            <i class="fas fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Empty State -->
+            <div id="no-results" class="hidden text-center py-12">
+                <div
+                    class="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-4 text-slate-300 dark:text-slate-600 text-2xl">
+                    <i class="fas fa-filter"></i>
+                </div>
+                <p class="text-slate-500 dark:text-slate-400 font-medium">No hay coincidencias con los filtros</p>
+            </div>
+
+            <div class="text-right text-xs text-slate-400 dark:text-slate-600 px-2">
+                Mostrando <span id="showing-count">0</span> dispositivos
+            </div>
+        </div>
+
+        <!-- CONTENT: PERSONNEL -->
+        <div id="section-personnel" class="hidden space-y-6 pb-12">
+            <!-- Add Button -->
+            <div class="flex justify-end">
+                <button onclick="document.getElementById('personnel-modal').classList.remove('hidden')"
+                    class="bg-indigo-600 text-white rounded-xl px-5 py-2.5 text-sm font-bold hover:bg-indigo-700 transition-all shadow-lg shadow-indigo-500/20 flex items-center gap-2">
+                    <i class="fas fa-plus"></i>
+                    Registrar Personal
+                </button>
+            </div>
+
+            <!-- Personnel Table -->
+            <div
+                class="bg-white dark:bg-slate-800 rounded-[1.5rem] shadow-sm overflow-hidden border border-slate-100 dark:border-slate-700/50">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr
+                            class="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800">
+                            <th class="px-6 py-4 font-bold w-10">
+                                <input type="checkbox" onclick="toggleAll(this, 'row-checkbox-personnel')"
+                                    class="form-checkbox h-4 w-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 transition duration-150 ease-in-out cursor-pointer">
+                            </th>
+                            <th class="px-6 py-4 font-bold">Personal</th>
+                            <th class="px-6 py-4 font-bold">Área</th>
+                            <th class="px-6 py-4 font-bold">Cargo</th>
+                            <th class="px-6 py-4 font-bold text-right">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody id="personnel-list-body" class="divide-y divide-slate-100 dark:divide-slate-700/50">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+                <!-- Pagination -->
+                <div id="personnel-pagination"
+                    class="flex items-center justify-between px-6 py-4 border-t border-slate-100 dark:border-slate-700/50">
+                    <span class="text-xs text-slate-400 dark:text-slate-500">
+                        Mostrando <span id="p-start-index">0</span> - <span id="p-end-index">0</span> de <span
+                            id="p-total-count">0</span>
+                    </span>
+                    <div class="flex gap-2">
+                        <button onclick="changePersonnelPage(-1)" id="btn-prev-p" disabled
+                            class="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                            <i class="fas fa-chevron-left text-xs"></i>
+                        </button>
+                        <button onclick="changePersonnelPage(1)" id="btn-next-p" disabled
+                            class="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                            <i class="fas fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTENT: SYSTEM USERS (ADMIN ONLY) -->
+        <div id="section-users" class="hidden space-y-4 pb-12">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-slate-800 dark:text-white">Usuarios del Sistema</h3>
+                <button onclick="document.getElementById('sys-user-modal').classList.remove('hidden')"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-lg shadow-blue-500/30 transition-all">
+                    <i class="fas fa-plus mr-2"></i>Nuevo Usuario
+                </button>
+            </div>
+            <!-- (Users Table Existing) -->
+            <div
+                class="bg-white dark:bg-slate-800 rounded-[1.5rem] shadow-sm overflow-hidden border border-slate-100 dark:border-slate-700/50">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr
+                                class="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800">
+                                <th class="px-6 py-4 font-bold">Usuario</th>
+                                <th class="px-6 py-4 font-bold">Rol</th>
+                                <th class="px-6 py-4 font-bold">Nombre Completo</th>
+                                <th class="px-6 py-4 font-bold text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-list-body" class="divide-y divide-slate-100 dark:divide-slate-700/50"></tbody>
+                    </table>
+                </div>
+                <!-- Pagination for Users -->
+                <div id="users-pagination"
+                    class="flex items-center justify-between px-6 py-4 border-t border-slate-100 dark:border-slate-700/50">
+                    <span class="text-xs text-slate-400 dark:text-slate-500">
+                        Mostrando <span id="u-start-index">0</span> - <span id="u-end-index">0</span> de <span
+                            id="u-total-count">0</span>
+                    </span>
+                    <div class="flex gap-2">
+                        <button onclick="changeUserPage(-1)" id="btn-prev-u" disabled
+                            class="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                            <i class="fas fa-chevron-left text-xs"></i>
+                        </button>
+                        <button onclick="changeUserPage(1)" id="btn-next-u" disabled
+                            class="w-8 h-8 rounded-lg flex items-center justify-center bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                            <i class="fas fa-chevron-right text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CONTENT: HISTORY -->
+        <div id="section-history" class="hidden space-y-4 pb-12">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-slate-800 dark:text-white">Historial de Movimientos</h3>
+                <button onclick="fetchHistory()" class="text-slate-400 hover:text-blue-500 transition-colors">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+            </div>
+            <div
+                class="bg-white dark:bg-slate-800 rounded-[1.5rem] shadow-sm overflow-hidden border border-slate-100 dark:border-slate-700/50">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr
+                                class="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-700/80 bg-slate-50/50 dark:bg-slate-800">
+                                <th class="px-6 py-4 font-bold">Fecha/Hora</th>
+                                <th class="px-6 py-4 font-bold">Dispositivo</th>
+                                <th class="px-6 py-4 font-bold">Acción</th>
+                                <th class="px-6 py-4 font-bold">Detalle (Antiguo &rarr; Nuevo)</th>
+                                <th class="px-6 py-4 font-bold">Usuario</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-list-body" class="divide-y divide-slate-100 dark:divide-slate-700/50">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Simple Pagination for History (Client-side for now) -->
+                <div id="history-pagination"
+                    class="flex items-center justify-between px-6 py-4 border-t border-slate-100 dark:border-slate-700/50">
+                    <span class="text-xs text-slate-400 dark:text-slate-500">Últimos 100 movimientos</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- MODAL: ADVANCED DEVICE EDIT -->
+    <div id="advanced-modal"
+        class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 backdrop-blur-[2px] bg-slate-900/40 dark:bg-black/60 transition-all duration-300">
+        <div
+            class="relative w-full max-w-lg bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 transform transition-all">
+            <button onclick="closeAdvancedModal()"
+                class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+
+            <div class="mb-6">
+                <h2 class="text-xl font-bold text-slate-800 dark:text-white" id="adv-hostname">HOSTNAME</h2>
+                <p class="text-xs text-slate-400 font-mono mt-1" id="adv-ip">0.0.0.0</p>
+            </div>
+
+            <!-- Hardware Stats -->
+            <div class="grid grid-cols-3 gap-3 mb-8">
+                <div class="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-2xl text-center">
+                    <i class="fas fa-microchip text-blue-400 mb-2 text-lg"></i>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase">CPU</p>
+                    <p class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate" id="adv-cpu">-</p>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-2xl text-center">
+                    <i class="fas fa-memory text-purple-400 mb-2 text-lg"></i>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase">RAM</p>
+                    <p class="text-xs font-semibold text-slate-700 dark:text-slate-200" id="adv-ram">-</p>
+                </div>
+                <div class="bg-slate-50 dark:bg-slate-700/50 p-3 rounded-2xl text-center">
+                    <i class="fas fa-hdd text-emerald-400 mb-2 text-lg"></i>
+                    <p class="text-[10px] text-slate-400 font-bold uppercase">SSD/HDD</p>
+                    <p class="text-xs font-semibold text-slate-700 dark:text-slate-200" id="adv-disk">-</p>
+                </div>
+            </div>
+
+            <!-- Form -->
+            <div class="space-y-5">
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">Código
+                        Patrimonial</label>
+                    <div class="relative">
+                        <input type="text" id="adv-patrimonial" placeholder="Ej: PAT-001"
+                            class="w-full bg-slate-50 dark:bg-slate-900 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-200 transition-all font-mono">
+                        <i class="fas fa-barcode absolute right-4 top-3.5 text-slate-400"></i>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">Área</label>
+                    <div class="relative">
+                        <select id="adv-area"
+                            class="w-full bg-slate-50 dark:bg-slate-900 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-200 appearance-none">
+                            <option value="">Sin Área</option>
+                        </select>
+                        <i
+                            class="fas fa-chevron-down absolute right-4 top-3.5 text-xs text-slate-400 pointer-events-none"></i>
+                    </div>
+                </div>
+                <div>
+                    <label
+                        class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">Responsable</label>
+                    <div class="relative">
+                        <select id="adv-personnel"
+                            class="w-full bg-slate-50 dark:bg-slate-900 border-none rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-blue-500 text-slate-700 dark:text-slate-200 appearance-none">
+                            <option value="">Sin Asignar</option>
+                        </select>
+                        <i
+                            class="fas fa-chevron-down absolute right-4 top-3.5 text-xs text-slate-400 pointer-events-none"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-4 border-t border-slate-100 dark:border-slate-700 flex justify-end gap-3">
+                <button onclick="closeAdvancedModal()"
+                    class="px-5 py-2.5 text-sm font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white transition-colors">Cancelar</button>
+                <button onclick="saveAdvanced()"
+                    class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-blue-500/20 transition-all transform active:scale-95">Guardar
+                    Cambios</button>
+            </div>
+            <input type="hidden" id="adv-mac-hidden">
+        </div>
+    </div>
+
+    <!-- MODAL: ADD PERSONNEL -->
+    <div id="personnel-modal"
+        class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 backdrop-blur-[2px] bg-slate-900/40 dark:bg-black/60 transition-all duration-300">
+        <div
+            class="relative w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 transform transition-all">
+            <button onclick="document.getElementById('personnel-modal').classList.add('hidden')"
+                class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+
+            <h2 class="text-xl font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                <span
+                    class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 flex items-center justify-center"><i
+                        class="fas fa-user-plus"></i></span>
+                Registrar Personal
+            </h2>
+
+            <div class="space-y-4">
+                <input type="text" id="new-p-name" placeholder="Nombre Completo"
+                    class="w-full bg-slate-50 dark:bg-slate-900/50 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 border border-transparent dark:border-slate-700 transition-all placeholder-slate-400">
+
+                <div class="relative">
+                    <select id="new-p-area"
+                        class="w-full bg-slate-50 dark:bg-slate-900/50 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 border border-transparent dark:border-slate-700 transition-all text-slate-500 appearance-none">
+                        <option value="">Seleccionar Área</option>
+                    </select>
+                    <i
+                        class="fas fa-chevron-down absolute right-4 top-3.5 text-xs text-slate-400 pointer-events-none"></i>
+                </div>
+                <input type="text" id="new-p-role" placeholder="Cargo (Opcional)"
+                    class="w-full bg-slate-50 dark:bg-slate-900/50 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 border border-transparent dark:border-slate-700 transition-all placeholder-slate-400">
+            </div>
+
+            <div class="mt-8 pt-4 flex justify-end gap-3">
+                <button onclick="document.getElementById('personnel-modal').classList.add('hidden')"
+                    class="px-5 py-2.5 text-sm font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white transition-colors">Cancelar</button>
+                <button onclick="addPersonnel()"
+                    class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-indigo-500/20 transition-all transform active:scale-95">Guardar
+                    Registro</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: ADD SYSTEM USER -->
+    <div id="sys-user-modal"
+        class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 backdrop-blur-[2px] bg-slate-900/40 dark:bg-black/60 transition-all duration-300">
+        <div
+            class="relative w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 transform transition-all">
+            <button onclick="document.getElementById('sys-user-modal').classList.add('hidden')"
+                class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+
+            <h2 class="text-xl font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                <span
+                    class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"><i
+                        class="fas fa-shield-alt"></i></span>
+                Nuevo Usuario Sistema
+            </h2>
+
+            <div class="space-y-4">
+                <input type="text" id="sys-u-username" placeholder="Usuario (Ej: admin)"
+                    class="w-full bg-slate-50 dark:bg-slate-900/50 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 border border-transparent dark:border-slate-700 transition-all placeholder-slate-400">
+                <input type="password" id="sys-u-password" placeholder="Contraseña"
+                    class="w-full bg-slate-50 dark:bg-slate-900/50 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 border border-transparent dark:border-slate-700 transition-all placeholder-slate-400">
+                <input type="text" id="sys-u-fullname" placeholder="Nombre Completo"
+                    class="w-full bg-slate-50 dark:bg-slate-900/50 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 border border-transparent dark:border-slate-700 transition-all placeholder-slate-400">
+                <div class="relative">
+                    <select id="sys-u-role"
+                        class="w-full bg-slate-50 dark:bg-slate-900/50 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 border border-transparent dark:border-slate-700 transition-all text-slate-500 appearance-none">
+                        <option value="viewer">Visualizador</option>
+                        <option value="admin">Administrador</option>
+                    </select>
+                    <i
+                        class="fas fa-chevron-down absolute right-4 top-3.5 text-xs text-slate-400 pointer-events-none"></i>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-4 flex justify-end gap-3">
+                <button onclick="document.getElementById('sys-user-modal').classList.add('hidden')"
+                    class="px-5 py-2.5 text-sm font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white transition-colors">Cancelar</button>
+                <button onclick="createSystemUser()"
+                    class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-500/20 transition-all transform active:scale-95">Crear
+                    Usuario</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: SETTINGS -->
+    <div id="settings-modal"
+        class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 backdrop-blur-[2px] bg-slate-900/40 dark:bg-black/60 transition-all duration-300">
+        <div
+            class="relative w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-2xl p-6 md:p-8 transform transition-all">
+            <button onclick="document.getElementById('settings-modal').classList.add('hidden')"
+                class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-2">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+
+            <h2 class="text-xl font-bold text-slate-800 dark:text-white mb-6 flex items-center gap-3">
+                <span
+                    class="w-10 h-10 rounded-xl bg-gray-50 dark:bg-gray-500/20 text-gray-600 dark:text-gray-400 flex items-center justify-center"><i
+                        class="fas fa-cogs"></i></span>
+                Configuraciones
+            </h2>
+
+            <div class="space-y-6">
+                <!-- Toggle Personnel -->
+                <div class="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-700/30 rounded-2xl">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-700 dark:text-slate-200">Módulo de Personal</h4>
+                        <p class="text-xs text-slate-400 mt-1">Habilitar gestión de personal</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-personnel" value="" class="sr-only peer">
+                        <div
+                            class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600">
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Toggle Patrimonial -->
+                <div class="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-700/30 rounded-2xl">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-700 dark:text-slate-200">Código Patrimonial</h4>
+                        <p class="text-xs text-slate-400 mt-1">Habilitar código de activo fijo</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="setting-patrimonial" class="sr-only peer">
+                        <div
+                            class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-blue-600">
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Server IP -->
+                <div>
+                    <label class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 block">Dirección IP del
+                        Servidor</label>
+                    <div class="relative">
+                        <input type="text" id="setting-server-ip" placeholder="Ej: 192.168.1.100"
+                            class="w-full bg-slate-50 dark:bg-slate-900/50 dark:text-white rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50 border border-transparent dark:border-slate-700 transition-all font-mono">
+                        <i class="fas fa-network-wired absolute right-4 top-3.5 text-slate-400"></i>
+                    </div>
+                    <p class="text-[10px] text-slate-400 mt-2">IP utilizada por los agentes para reportar.</p>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-4 flex justify-end gap-3">
+                <button onclick="document.getElementById('settings-modal').classList.add('hidden')"
+                    class="px-5 py-2.5 text-sm font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-white transition-colors">Cerrar</button>
+                <button onclick="saveSettings()"
+                    class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-blue-500/20 transition-all transform active:scale-95">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script src="/static/app.js"></script>
+</body>
+
+</html>

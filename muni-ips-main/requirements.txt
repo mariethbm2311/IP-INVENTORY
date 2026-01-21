@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+psutil
+requests
+pymysql
+passlib
+bcrypt==4.0.1
+python-jose
+python-multipart
