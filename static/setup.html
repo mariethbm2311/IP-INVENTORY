@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Muni-IPS | Configuración Inicial</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/x-icon" href="/static/muni.jpg">
+    <link href="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/css/tom-select.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/tom-select@2.2.2/dist/js/tom-select.complete.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        html {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 min-h-screen flex items-center justify-center p-4">
+
+    <div id="setup-card" class="bg-white border border-slate-200 p-8 rounded-xl w-full max-w-md shadow-xl">
+        <div class="text-center mb-8">
+            <img src="/static/muni.jpg" alt="Logo Municipal" class="w-24 h-24 mx-auto mb-4 rounded-full">
+            <h1 class="text-2xl font-bold mb-2 text-slate-900">
+                Inventario de IP
+            </h1>
+            <p class="text-slate-500 text-sm">Registre esta estación de trabajo en el inventario de ip municipal.
+            </p>
+        </div>
+
+
+
+        <form onsubmit="submitSetup(event)" class="space-y-6">
+            <input type="hidden" id="mac-address">
+
+
+
+            <div>
+                <label class="block text-xs uppercase text-slate-500 mb-2 font-bold tracking-wider">DNI</label>
+                <input type="text" id="dni" placeholder="Ej: 12345678"
+                    class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white transition-all"
+                    onblur="lookupDNI()">
+            </div>
+
+            <div id="container-full-name">
+                <label class="block text-xs uppercase text-slate-500 mb-2 font-bold tracking-wider">Su Nombre
+                    Completo</label>
+                <input type="text" id="full-name" required readonly placeholder="Se completará al ingresar DNI"
+                    class="w-full bg-slate-200 border border-slate-200 rounded-lg px-4 py-3 text-slate-600 cursor-not-allowed focus:outline-none transition-all">
+            </div>
+
+            <!-- Campo de input para el Código Patrimonial (Oculto condicionalmente) -->
+            <div id="container-patrimonial" class="hidden">
+                <label class="block text-xs uppercase text-slate-500 mb-2 font-bold tracking-wider">Código
+                    Patrimonial</label>
+                <input type="text" id="patrimonial-code" placeholder="Ej: PAT-001"
+                    class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white transition-all">
+            </div>
+
+            <div>
+                <label class="block text-xs uppercase text-slate-500 mb-2 font-bold tracking-wider">Área /
+                    Departamento</label>
+                <div class="relative">
+                    <select id="area" required
+                        class="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-3 text-slate-800 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white transition-all">
+                        <option value="" disabled selected>Seleccione su área...</option>
+                        <option value="Contabilidad">Contabilidad</option>
+                        <option value="Recursos Humanos">Recursos Humanos</option>
+                        <option value="Gerencia">Gerencia</option>
+                        <option value="Recepción">Recepción</option>
+                        <option value="Sistemas">Sistemas</option>
+                        <option value="Logística">Logística</option>
+                        <option value="Obras Públicas">Obras Públicas</option>
+                        <option value="Secretaría General">Secretaría General</option>
+                        <option value="Tesoreria">Tesorería</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-slate-400">
+                        <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                            <path d="M9.293 12.95l.707.707L15.657 8l-1.414-1.414L10 10.828 5.757 6.586 4.343 8z" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-md transition-all transform hover:scale-[1.01]">
+                Registrar Equipo
+            </button>
+        </form>
+    </div>
+
+    <div id="success-card"
+        class="hidden bg-white border border-emerald-100 p-8 rounded-xl w-full max-w-md shadow-xl text-center">
+        <div class="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <svg class="w-8 h-8 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+            </svg>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800 mb-2">¡Todo Listo!</h2>
+        <p class="text-slate-600 mb-6">Su equipo ha sido registrado exitosamente en el sistema municipal.</p>
+        <p class="text-xs text-slate-400">Ya puede cerrar esta ventana.</p>
+    </div>
+
+    <!-- SweetAlert2 para alertas bonitas -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        // Obtener parámetros de URL
+        const params = new URLSearchParams(window.location.search);
+        const mac = params.get('mac');
+
+        async function lookupDNI() {
+            const dni = document.getElementById('dni').value.trim();
+            if (!dni) return;
+
+            try {
+                const res = await fetch(`/api/lookup-dni/${dni}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById('full-name').value = data.full_name;
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'DNI no encontrado',
+                        text: 'Verifique el DNI ingresado.',
+                    });
+                }
+            } catch (e) {
+                console.error(e);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Error al consultar DNI.',
+                });
+            }
+        }
+
+        async function loadInfo() {
+            // Cargar la lista de áreas dinámicamente
+            try {
+                const resAreas = await fetch('/api/areas');
+                if (resAreas.ok) {
+                    const areas = await resAreas.json();
+                    const selector = document.getElementById('area');
+                    // Mantener la primera opción por defecto
+                    selector.innerHTML = '<option value="" disabled selected>Seleccione su área...</option>';
+                    areas.forEach(a => {
+                        const opt = document.createElement('option');
+                        opt.value = a;
+                        opt.innerText = a;
+                        selector.appendChild(opt);
+                    });
+
+                    // Init TomSelect
+                    new TomSelect("#area", {
+                        create: false,
+                        sortField: { field: "text", direction: "asc" },
+                        placeholder: "Buscar Área...",
+                        // eliminar plugin 'dropdown_input' si no es necesario
+                    });
+                }
+            } catch (e) {
+                console.error("Error loading areas", e);
+            }
+
+            // Obtener configuraciones generales
+            let enablePersonnel = true;
+            let enablePatrimonial = true;
+            try {
+                const resSet = await fetch('/api/settings');
+                if (resSet.ok) {
+                    const settings = await resSet.json();
+
+                    const pSet = settings.find(s => s.key_name === 'enable_personnel');
+                    if (pSet && pSet.value === 'false') enablePersonnel = false;
+
+                    const patSet = settings.find(s => s.key_name === 'enable_patrimonial');
+                    if (patSet && patSet.value === 'false') enablePatrimonial = false;
+                }
+            } catch (e) { console.error("Error settings", e); }
+
+            if (!enablePersonnel) {
+                const cont = document.getElementById('container-full-name');
+                const inp = document.getElementById('full-name');
+                if (cont) cont.classList.add('hidden');
+                if (inp) {
+                    inp.removeAttribute('required');
+                    inp.value = "Anónimo";
+                }
+            }
+
+
+            if (enablePatrimonial) {
+                try {
+                    const resStatus = await fetch('/api/device-check-status');
+                    const statusData = await resStatus.json();
+
+                    if (!statusData.has_patrimonial) {
+                        const contPat = document.getElementById('container-patrimonial');
+                        if (contPat) contPat.classList.remove('hidden');
+                    }
+                } catch (e) { console.error("Error checking device status", e); }
+            }
+
+            if (!mac) {
+                const elHost = document.getElementById('hostname-display');
+                const elIp = document.getElementById('ip-display');
+                if (elHost) elHost.innerText = "";
+                if (elIp) elIp.innerText = "";
+
+                return;
+            }
+
+            document.getElementById('mac-address').value = mac;
+
+            try {
+                // Consultar API para obtener info básica del dispositivo si ya hizo checkin
+                const res = await fetch(`/api/devices/${mac}`);
+                if (res.ok) {
+                    const data = await res.json();
+
+                    const elHost = document.getElementById('hostname-display');
+                    const elIp = document.getElementById('ip-display');
+                    if (elHost) elHost.innerText = data.hostname || "Desconocido";
+                    if (elIp) elIp.innerText = data.ip_address || "Desconocido";
+
+                    // Si el dispositivo ya tiene área asignada, mostrar éxito
+                    if (data.area && data.area !== "Sin Asignar") {
+                        showSuccess();
+                    }
+                } else {
+                    const elHost = document.getElementById('hostname-display');
+                    if (elHost) elHost.innerText = "No encontrado";
+                    console.log("Dispositivo no encontrado. El agente podría estar enviando datos.");
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function submitSetup(e) {
+            e.preventDefault();
+            const fullName = document.getElementById('full-name').value;
+            const dni = document.getElementById('dni').value.trim();
+            const area = document.getElementById('area').value;
+            let macAddr = document.getElementById('mac-address').value;
+            const patrimonialCode = document.getElementById('patrimonial-code').value;
+
+            // Escenario A: Sin MAC (Registro inicial) -> Enviar a registro pendiente
+            if (!macAddr) {
+                try {
+                    const res = await fetch('/api/pending-setup', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ full_name: fullName, dni: dni, area: area, patrimonial_code: patrimonialCode })
+                    });
+
+                    if (res.ok) {
+                        // Mostrar mensaje de éxito modificado
+                        document.getElementById('setup-card').classList.add('hidden');
+                        const sCard = document.getElementById('success-card');
+                        sCard.classList.remove('hidden');
+                        sCard.querySelector('h2').innerText = "¡Datos Recibidos!";
+                        sCard.querySelector('p').innerHTML = `Sus datos han sido guardados temporalmente.<br>
+                        <a href="/static/MuniInventario_Final.exe" class="inline-flex items-center gap-2 bg-emerald-600 text-white px-6 py-3 rounded-xl hover:bg-emerald-700 transition-all shadow-lg hover:shadow-xl hover:-translate-y-0.5 font-medium text-sm mt-4">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            Descargar Agente (Versión Final)
+                        </a>`;
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: 'Error al guardar el registro pendiente.',
+                        });
+                    }
+                } catch (e) {
+                    console.error(e);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error de conexión',
+                        text: 'Verifique su conexión e intente nuevamente.',
+                    });
+                }
+                return;
+            }
+
+            // Escenario B: MAC Presente (Verificación o iniciado por agente)
+            try {
+                // 1. Crear registro de Personal (si corresponde)
+                // Verificar si el campo nombre estaba oculto o es anónimo
+
+                // Si el nombre es "Anónimo" (input oculto), no creamos personal
+                // Confiamos en que si el usuario lo llenó, lo enviamos.
+
+                if (fullName !== "Anónimo") {
+                    await fetch('/api/personnel', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ full_name: fullName, dni: dni, area: area, role: 'Usuario General', assigned_device_mac: macAddr })
+                    });
+                }
+
+                // 2. Actualizar Área del Dispositivo
+                await fetch(`/api/devices/${macAddr}/area`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ area: area })
+                });
+
+                showSuccess();
+
+            } catch (e) {
+                console.error(e);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Hubo un error',
+                    text: 'Hubo un error al guardar. Verifique la consola o intente nuevamente.',
+                });
+            }
+        }
+
+        function showSuccess() {
+            // Mostrar la tarjeta de éxito y lanzar notificación
+            document.getElementById('setup-card').classList.add('hidden');
+            document.getElementById('success-card').classList.remove('hidden');
+
+            Swal.fire({
+                icon: 'success',
+                title: '¡Registrado!',
+                text: 'Su equipo se ha registrado con éxito.',
+                timer: 2000,
+                showConfirmButton: false
+            });
+        }
+
+        loadInfo();
+    </script>
+</body>
+
+</html>
