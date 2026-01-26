@@ -1,29 +1,30 @@
+// --- MÓDULOS E IMPORTACIONES ---
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { Op } = require('sequelize');
 const sequelize = require('./database');
-
 const path = require('path');
 
-// Models
+// --- MODELOS DE BASE DE DATOS ---
 const Device = require('./models/Device');
-
 const Personnel = require('./models/Personnel');
 const DeviceHistory = require('./models/DeviceHistory');
 const SystemUser = require('./models/SystemUser');
 const Settings = require('./models/Settings');
 
-// Relationships
+// --- RELACIONES ENTRE MODELOS ---
 Device.belongsTo(Personnel, { foreignKey: 'assigned_to_personnel_id', as: 'personnel' });
 Personnel.hasMany(Device, { foreignKey: 'assigned_to_personnel_id', as: 'assigned_devices' });
 DeviceHistory.belongsTo(Device, { foreignKey: 'device_mac_address', targetKey: 'mac_address' });
 
+// --- CONFIGURACIÓN DEL SERVIDOR ---
 const app = express();
 const PORT = 8001;
 const SECRET_KEY = "tu_clave_secreta_super_segura";
 
+// --- LISTA DE ÁREAS ---
 const AREAS_LIST = [
     "UNIDAD DE TRÁMITE DOCUMENTARIO Y ARCHIVO", "PROCURADURIA PÚBLICA MUNICIPAL", "DIVISION DE DEFENSA CIVIL",
     "DIVISION PROGRAMA DE VASO DE LECHE", "GERENCIA MUNICIPAL", "OFICINA GENERAL DE SECRETARIA",
@@ -60,13 +61,17 @@ const AREAS_LIST = [
     "BORDE COSTERO"
 ];
 
-// Middleware
+// --- MIDDLEWARE ---
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use('/static', express.static('static'));
 
+// --- RUTAS DE VISTA (PÁGINAS) ---
 app.get('/', (req, res) => {
+    if (req.query.mac) {
+        return res.redirect(`/setup?mac=${req.query.mac}`);
+    }
     res.redirect('/static/login.html');
 });
 
@@ -78,8 +83,8 @@ app.get('/setup', (req, res) => {
     res.sendFile(path.join(__dirname, 'static', 'setup.html'));
 });
 
-// --- HELPERS ---
 
+// --- FUNCIONES AUXILIARES ---
 const pending_registrations = {};
 
 function getPasswordHash(password) {
@@ -94,7 +99,7 @@ function generateToken(user) {
     return jwt.sign({ sub: user.username, role: user.role }, SECRET_KEY, { expiresIn: '600m' });
 }
 
-// Auth Middleware
+// --- MIDDLEWARE DE AUTENTICACIÓN ---
 const authenticateToken = async (req, res, next) => {
     const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1];
@@ -130,16 +135,9 @@ async function logDeviceHistory(mac, action, oldVal, newVal, user) {
     });
 }
 
-// --- ENDPOINTS ---
-
-// Auth
+// --- ENDPOINTS DE API - AUTENTICACIÓN ---
 app.post('/token', async (req, res) => {
-    const { username, password } = req.body; // Normally form-data in FastAPI, here JSON is easier but we can support both if needed
-    // Adapted to expect JSON for simplicity, or handle x-www-form-urlencoded
-
-    // If client sends x-www-form-urlencoded (FastAPI default):
-    // const username = req.body.username; 
-    // const password = req.body.password;
+    const { username, password } = req.body;
 
     if (!username || !password) {
         return res.status(400).json({ detail: "Username and password are required" });
@@ -158,10 +156,9 @@ app.get('/users/me', authenticateToken, (req, res) => {
     res.json({ username: req.user.username, role: req.user.role, full_name: req.user.full_name });
 });
 
-// Device Checkin
+// --- GESTIÓN DE DISPOSITIVOS ---
 app.post('/api/checkin', async (req, res) => {
     const data = req.body;
-    // req.ip might need adjustment behind proxies
     let clientIp = req.ip;
     if (clientIp.startsWith('::ffff:')) clientIp = clientIp.substr(7);
     if (clientIp === '::1') clientIp = '127.0.0.1';
@@ -169,7 +166,6 @@ app.post('/api/checkin', async (req, res) => {
     let pendingData = pending_registrations[clientIp];
     delete pending_registrations[clientIp];
 
-    // Fallback logic from Python
     if (!pendingData && clientIp !== "127.0.0.1") {
         pendingData = pending_registrations["127.0.0.1"];
         delete pending_registrations["127.0.0.1"];
@@ -209,7 +205,6 @@ app.post('/api/checkin', async (req, res) => {
             os_info: data.os_info,
             user_logged: data.user_logged,
             last_seen: new Date(),
-            // Only update if provided
             ...(data.device_type && { device_type: data.device_type }),
             ...(data.manual_status && { manual_status: data.manual_status }),
             ...(data.ssd_storage && { ssd_storage: data.ssd_storage }),
@@ -320,10 +315,6 @@ app.put('/api/devices/:mac_address/area', async (req, res) => {
     const { mac_address } = req.params;
     const { area } = req.body;
 
-    // Simplification: We rely on middleware or check here for user role if strictly following Python logic
-    // But since `get_current_user_optional` was used, we might need token.
-    // Let's assume frontend sends token.
-
     let user = null;
     const authHeader = req.headers['authorization'];
     if (authHeader) {
@@ -403,11 +394,8 @@ app.delete('/api/devices/:mac_address', authenticateToken, isAdmin, async (req, 
     const device = await Device.findOne({ where: { mac_address } });
     if (!device) return res.status(404).json({ detail: "Device not found" });
 
-    // Unlink personnel
     await Personnel.update({ assigned_device_mac: null }, { where: { assigned_device_mac: mac_address } });
-    // Delete history
     await DeviceHistory.destroy({ where: { device_mac_address: mac_address } });
-    // Delete device
     await device.destroy();
 
     res.json({ status: "deleted" });
@@ -450,10 +438,9 @@ app.get('/api/history', async (req, res) => {
     res.json(history);
 });
 
-// Personnel
+// --- GESTIÓN DE PERSONAL ---
 app.post('/api/personnel', async (req, res) => {
     const personData = req.body;
-    // Check auth optional/admin
     let user = null;
     const authHeader = req.headers['authorization'];
     if (authHeader) {
@@ -538,7 +525,7 @@ app.post('/api/personnel/bulk-delete', authenticateToken, isAdmin, async (req, r
     res.json({ status: "completed", deleted_count: deletedCount, errors });
 });
 
-// System Users
+// --- USUARIOS DEL SISTEMA ---
 app.post('/api/users', authenticateToken, isAdmin, async (req, res) => {
     const { username, password, full_name, role } = req.body;
 
@@ -569,7 +556,7 @@ app.delete('/api/users/:id', authenticateToken, isAdmin, async (req, res) => {
     res.json({ status: "deleted" });
 });
 
-// Settings
+// --- CONFIGURACIÓN GENERAL ---
 app.get('/api/settings', async (req, res) => {
     const settings = await Settings.findAll();
     res.json(settings);
@@ -589,14 +576,11 @@ app.put('/api/settings/:key', authenticateToken, isAdmin, async (req, res) => {
     res.json(setting);
 });
 
-
-// --- CONFIG ---
-
+// --- BÚSQUEDA DNI ---
 app.get('/api/lookup-dni/:dni', async (req, res) => {
     const { dni } = req.params;
     try {
         const tokenSetting = await Settings.findByPk('dni_api_token');
-        // Use user provided token as fallback
         const token = (tokenSetting && tokenSetting.value) ? tokenSetting.value : '3a107bbac572e9f71bdce73bd69909c72d4fdff8e6e9beacebf5aaaea3706e17';
 
         if (!token) {
@@ -632,15 +616,12 @@ app.get('/api/lookup-dni/:dni', async (req, res) => {
 
         const person = data.data;
 
-        // Map keys from verified API response (name, first_last_name, second_last_name)
         const names = person.name || person.nombres || "";
         const apePat = person.first_last_name || person.apellido_paterno || "";
         const apeMat = person.second_last_name || person.apellido_materno || "";
 
-        // Construct full name: "Name FirstLast SecondLast"
         let fullName = `${names} ${apePat} ${apeMat}`.trim();
 
-        // Fallback to raw full_name if construction failed
         if (!fullName && person.full_name) {
             fullName = person.full_name;
         }
@@ -660,7 +641,6 @@ app.get('/api/areas', async (req, res) => {
         });
         const dbAreaList = dbAreas.map(a => a.area).filter(a => a && a !== 'Sin Asignar');
 
-        // Merge with static list and deduplicate
         const combined = Array.from(new Set([...AREAS_LIST, ...dbAreaList])).sort();
 
         res.json(combined);
@@ -670,9 +650,10 @@ app.get('/api/areas', async (req, res) => {
     }
 });
 
+// --- REPORTES ---
 app.get('/api/reports/devices-excel', async (req, res) => {
     try {
-        const ExcelJS = require('exceljs'); // Lazy load
+        const ExcelJS = require('exceljs');
         const devices = await Device.findAll();
 
         const workbook = new ExcelJS.Workbook();
@@ -692,12 +673,10 @@ app.get('/api/reports/devices-excel', async (req, res) => {
             { header: 'Cod. Patrimonial', key: 'patrimonial_code', width: 20 }
         ];
 
-        // Add Data
         devices.forEach(d => {
             worksheet.addRow(d);
         });
 
-        // Style Header
         worksheet.getRow(1).font = { bold: true };
 
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -712,12 +691,11 @@ app.get('/api/reports/devices-excel', async (req, res) => {
     }
 });
 
-// Initialization and Start 
+// --- INICIALIZACIÓN DEL SERVIDOR ---
 async function startServer() {
     try {
-        await sequelize.sync({ alter: true }); // Sync and alter tables if needed 
+        await sequelize.sync({ alter: true });
 
-        // Default Data
         const admin = await SystemUser.findOne({ where: { username: "admin" } });
         if (!admin) {
             await SystemUser.create({
