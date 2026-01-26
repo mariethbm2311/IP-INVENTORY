@@ -6,6 +6,7 @@ psutil
 requests
 pymysql
 passlib
+openpyxl
 bcrypt==4.0.1
 python-jose
 python-multipart
