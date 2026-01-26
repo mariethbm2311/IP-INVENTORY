@@ -1,3 +1,4 @@
+// --- CONFIGURACIÓN DE BASE DE DATOS ---
 const { Sequelize } = require('sequelize');
 
 const sequelize = new Sequelize('muni_inventory', 'root', '', {

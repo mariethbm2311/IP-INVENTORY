@@ -712,7 +712,7 @@ app.get('/api/reports/devices-excel', async (req, res) => {
     }
 });
 
-// Initialization and Start
+// Initialization and Start 
 async function startServer() {
     try {
         await sequelize.sync({ alter: true }); // Sync and alter tables if needed 
